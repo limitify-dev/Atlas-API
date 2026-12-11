@@ -19,6 +19,7 @@
 const DEV_ORIGINS = [
   'http://localhost:3000', // Next.js web
   'http://localhost:19006', // Expo web
+  'https://atlas.limitify.rw', // Production website
 ];
 
 /** Trim surrounding whitespace and drop any trailing slash(es). */

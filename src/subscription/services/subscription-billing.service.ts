@@ -179,13 +179,19 @@ export class SubscriptionBillingService {
       suspendedManually: tenant.suspendedManually,
     });
 
-    if (state.status !== tenant.subscriptionStatus) {
+    const statusChanged = state.status !== tenant.subscriptionStatus;
+    if (statusChanged) data.subscriptionStatus = state.status;
+
+    // New period dates must be saved even when the status stays the same:
+    // renewing a school that is already "active" changes only the dates.
+    if (Object.keys(data).length > 0) {
+      await this.prisma.tenant.update({ where: { id: tenantId }, data });
+    }
+
+    if (statusChanged) {
       const transitionToExpired =
         state.status === TenantSubscriptionStatus.EXPIRED &&
         tenant.subscriptionStatus !== TenantSubscriptionStatus.EXPIRED;
-
-      data.subscriptionStatus = state.status;
-      await this.prisma.tenant.update({ where: { id: tenantId }, data });
 
       if (transitionToExpired) {
         await this.audit(
@@ -295,6 +301,12 @@ export class SubscriptionBillingService {
       { periodStart, periodEnd },
       performedBy,
     );
+
+    // Keep the school's subscription card in step, as Extend does.
+    await this.prisma.studioSubscription.updateMany({
+      where: { tenantId },
+      data: { startDate: periodStart, endDate: periodEnd },
+    });
 
     await this.audit(
       tenantId,
